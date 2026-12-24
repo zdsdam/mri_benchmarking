@@ -1,0 +1,26 @@
+outputs/
+.deps
+.smore
+.venv*/
+__pycache__/
+*.nii*
+*.pt
+.DS_Store
+
+.seg-env
+.synthseg
+
+# Local exports and medical images
+ReMIND-reproducibility.zip
+*.dcm
+*.DICOM
+*.dicom
+*.h5
+*.pth
+*.ckpt
+*.npy
+*.npz
+*.tar
+*.tar.gz
+TCIA_v1/
+ReMIND_Original/

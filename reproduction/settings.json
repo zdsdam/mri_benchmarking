@@ -1,0 +1,19 @@
+{
+  "seed": 42,
+  "patch": [
+    48,
+    48,
+    8
+  ],
+  "width": 8,
+  "lr": 0.001,
+  "batch": 2,
+  "steps": 6000,
+  "bias": false,
+  "cosine": true,
+  "interval": 250,
+  "snapshots": true,
+  "smore_seed": 42,
+  "boundary_weight_mm": 0.1,
+  "smore_patches": 832000
+}

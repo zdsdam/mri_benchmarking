@@ -1,0 +1,9 @@
+numpy==1.23.5
+git+https://gitlab.com/iacl/resize@v0.3.0
+git+https://gitlab.com/iacl/degrade@v0.4.0
+sigpy==0.1.27
+numba==0.60.0
+llvmlite==0.43.0
+PyWavelets==1.6.0
+transforms3d==0.4.2
+tqdm==4.70.1
