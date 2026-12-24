@@ -14,6 +14,7 @@ LATERAL = (4, 43)
 
 def distances(mask: np.ndarray, spacing: tuple, radius: float = 10.) -> np.ndarray:
     """Truncated signed distances on each observed plane, negative inside."""
+    # Compute each distance map in-plane because the observations are sparse along Z.
     out = np.empty(mask.shape, dtype='f4')
     for k in range(mask.shape[2]):
         plane = mask[:,:,k].astype(bool)
@@ -28,6 +29,7 @@ def distances(mask: np.ndarray, spacing: tuple, radius: float = 10.) -> np.ndarr
 
 def triplets(field: np.ndarray) -> np.ndarray:
     """Interpolate only prior features at offsets -1, 0, +1 from sparse centers."""
+    # Repeat the endpoint priors and interpolate one-third of the way toward each neighbor.
     padded = np.pad(field, ((0,0),(0,0),(1,1)), mode='edge')
     before = (2*field + padded[:,:,:-2])/3
     after = (2*field + padded[:,:,2:])/3
@@ -48,6 +50,7 @@ def translate_mask(mask: np.ndarray, axis: int, offset: int) -> np.ndarray:
 
 def features(folder: Path, sid: str, method: str, x: np.ndarray, shift: tuple = ()) -> np.ndarray:
     """Append three geometry channels to normalized sparse intensities."""
+    # Keep inference intensity-only for E1 and the training-only guidance variant.
     if method in ('e1','loss_only'):
         return x
     if method in ('capacity','plain_grad'):
@@ -71,6 +74,7 @@ def features(folder: Path, sid: str, method: str, x: np.ndarray, shift: tuple = 
     absent = method in ('e3','e4') and not shift and qc.get('counts')==[0,0]
     if (not mask.any() and not absent) or mask.all():
         raise ValueError(f'Check segmentation for {sid}')
+    # Use occupancy for the legacy experiment and signed distance for the guided benchmark arms.
     field = mask.astype('f4') if method == 'e2' else distances(mask,low.header.get_zooms()[:2])
     return np.concatenate([x[...,None], triplets(field)], axis=-1)
 

@@ -29,6 +29,7 @@ def metrics(y: np.ndarray, pred: np.ndarray) -> dict:
     # Exclude the measured slice centers from the missing-slice comparison.
     result = {}
     for name,mask in [('full',slice(None)),('missing',np.arange(len(ss))%3 != first_center(len(ss)))]:
+        # Score each requested region using the same reference intensity range.
         # Compute PSNR from pooled MSE before converting to decibels.
         m = mse[mask].mean()
         result[name] = dict(psnr=10*np.log10(peak**2/m) if m else np.inf,

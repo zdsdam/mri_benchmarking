@@ -15,5 +15,6 @@ def paired(delta, metric):
     # Bootstrap paired patient differences, never individual voxels or seeds.
     draws = np.random.default_rng(42).choice(delta,(20000,len(delta)))
     low, high = np.percentile(draws.mean(axis=1),[2.5,97.5])
+    # Count improvements using the preferred direction of each metric.
     wins = delta>0 if metric in ('psnr','ssim') else delta<0
     return dict(n=len(delta),difference=delta.mean(),low=low,high=high,improved=int(wins.sum()))

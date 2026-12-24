@@ -50,6 +50,7 @@ def train(cfg: dict, folder: Path, steps: int, probe: bool, method: str = 'e1', 
             optimizer, T_max=steps, eta_min=cfg['lr'] * 0.02)
     criterion = torch.nn.L1Loss()
 
+    # Build fixed validation patches and retain only development data for fitting.
     # Keep test patients out of both optimization and checkpoint selection.
     samples = []
     val = []
@@ -107,7 +108,7 @@ def train(cfg: dict, folder: Path, steps: int, probe: bool, method: str = 'e1', 
         if destination is None:
             folder = folder/f'seed_{seed}'
             folder.mkdir(exist_ok=True)
-    # Public runs use paper IDs while legacy runs keep their existing checkpoint paths.
+    # Public runs use benchmark IDs while legacy runs keep their existing checkpoint paths.
     dest = destination or folder/('probe' if probe and method=='e1' else method+'_probe' if probe else method)
     dest.mkdir(exist_ok=True,parents=True)
     stats = dict(method=method, device=dev, steps=steps, config=cfg, validation={})

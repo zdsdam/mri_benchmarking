@@ -53,6 +53,7 @@ def first_center(depth: int) -> int:
 
 def sampling_grid(depth: int) -> np.ndarray:
     """Map sparse voxel coordinates into the original grid."""
+    # Scale the Z coordinate by three and offset it to the first retained plane.
     transform = np.eye(4)
     transform[2, 2], transform[2, 3] = 3, first_center(depth)
     return transform
@@ -127,6 +128,7 @@ def sparse_input(ref: nib.Nifti1Image, path: Path) -> np.ndarray:
     if low.shape != expected or not np.allclose(
             low.affine, ref.affine @ sampling_grid(ref.shape[2]), atol=1e-4):
         raise ValueError('Sparse grid mismatch')
+    # Check that the sparse image can be normalized before model inference.
     x = low.get_fdata(dtype='f4')
     if not np.isfinite(x).all() or np.ptp(x) == 0 or x.max() <= 0:
         raise ValueError('Sparse input cannot be normalized')

@@ -10,6 +10,7 @@ import numpy as np
 import pydicom
 from pydicom.pixel_data_handlers.util import apply_modality_lut
 
+# Limit the header read to identity, geometry, and layout fields.
 TAGS = (
     "PatientID", "SeriesInstanceUID", "Rows", "Columns", "NumberOfFrames",
     "ImageOrientationPatient", "ImagePositionPatient", "PixelSpacing", "SliceThickness",
@@ -33,12 +34,14 @@ class Series:
 
 def read_geometry(archive: Path, subject: str, uid: str) -> Series:
     """Derive RAS geometry from DICOM positions, orientation and pixel spacing."""
+    # Read the slice headers before allocating the volume or decoding pixels.
     with ZipFile(archive) as zipped:
         names = [name for name in zipped.namelist() if name.lower().endswith(".dcm")]
         headers = []
         for name in names:
             with zipped.open(name) as stream:
                 headers.append(pydicom.dcmread(stream, stop_before_pixels=True, specific_tags=TAGS))
+    # Require a single scalar stack with consistent patient, series, and matrix size.
     if len(headers) < 2:
         raise ValueError("a regular stack requires at least two DICOM files")
     first = headers[0]
@@ -51,6 +54,7 @@ def read_geometry(archive: Path, subject: str, uid: str) -> Series:
     ):
         raise ValueError("DICOM identity, dimensions or frame layout varies within the stack")
 
+    # Check that the slices share finite geometry and consistent in-plane axes.
     orientations = np.asarray([item.ImageOrientationPatient for item in headers], dtype=float)
     in_plane = np.asarray([item.PixelSpacing for item in headers], dtype=float)
     positions = np.asarray([item.ImagePositionPatient for item in headers], dtype=float)
@@ -63,17 +67,20 @@ def read_geometry(archive: Path, subject: str, uid: str) -> Series:
     directions = orientations[0].reshape(2, 3)
     if not np.allclose(np.einsum("ij,kj->ik", directions, directions), np.eye(2), rtol=0, atol=1e-4):
         raise ValueError("non-orthonormal DICOM orientation")
+    # Sort slices by signed distance along the slice normal, regardless of archive order.
     normal = np.cross(*directions)
     normal /= np.linalg.norm(normal)
     projections = np.sum(positions * normal, axis=1)
     order = np.argsort(projections)
     origins = positions[order]
     steps = np.diff(projections[order])
+    # Check the observed origins against a regular grid while retaining the full slice step vector.
     delta = (origins[-1] - origins[0]) / (len(origins) - 1)
     expected = origins[0] + np.arange(len(origins))[:, None] * delta
     position_error = float(np.linalg.norm(expected - origins, axis=1).max())
     if np.any(steps <= 0) or position_error > GEOMETRY_TOLERANCE_MM:
         raise ValueError(f"irregular slice positions (max stack fit error {position_error:.4g} mm)")
+    # Build the voxel-to-world transform and convert DICOM LPS coordinates to RAS.
     row_mm, col_mm = in_plane[0]
     affine_lps = np.eye(4)
     affine_lps[:3, :3] = np.column_stack((directions[0] * col_mm, directions[1] * row_mm, delta))
@@ -88,6 +95,7 @@ def read_geometry(archive: Path, subject: str, uid: str) -> Series:
 
 def convert_series(archive: Path, series: Series, path: Path) -> None:
     """Decode the selected DICOM images using their modality intensity mapping."""
+    # Decode slices in physical order and transpose DICOM rows and columns into the NIfTI axis order.
     volume = np.empty(series.shape, dtype=np.float32, order="F")
     with ZipFile(archive) as zipped:
         for index, name in enumerate(series.members):
@@ -95,6 +103,7 @@ def convert_series(archive: Path, series: Series, path: Path) -> None:
                 item = pydicom.dcmread(stream)
             image = apply_modality_lut(item.pixel_array, item)
             volume[:, :, index] = image.T
+    # Write both spatial transforms and confirm the saved file preserves the derived geometry.
     header = nib.Nifti1Header()
     header.set_xyzt_units("mm")
     header["descrip"] = b"ReMIND TCIA v1; original DICOM patient geometry"

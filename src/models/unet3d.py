@@ -13,6 +13,7 @@ def block(a: int, b: int, bias: bool = True, slope: float = 0.) -> nn.Sequential
 class UNet(nn.Module):
     """Input N,C,X,Y,Z. Output N,1,X,Y,3Z."""
     def __init__(self, w: int = 8, bias: bool = True, channels: int = 1, decoder_slope: float = 0.):
+        # Keep the base width and input channels configurable across the experiment arms.
         super().__init__()
 
         # With biases off, a zero neighborhood gives exactly zero in all three phases.

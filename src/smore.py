@@ -39,6 +39,7 @@ def smore(folder: Path, sid: str, ref: nib.Nifti1Image, patches: int, probe: boo
 
     # Expose the pinned checkout and its older NumPy only to the child processes.
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(['.smore','.deps']), OMP_NUM_THREADS='2')
+    # Keep the upstream native-grid output separate from the aligned benchmark volume.
     raw = run/'raw.nii.gz'
 
     # Official training seeds PyTorch but samples patch centers with NumPy.

@@ -13,6 +13,7 @@ from .report import write
 
 
 def check(path, expected):
+    # Check the converted file against the frozen roster before reusing it.
     if digest(path)!=expected:
         raise ValueError(f'Frozen NIfTI checksum mismatch for {path}')
 
@@ -21,11 +22,13 @@ def series_archives(source, required, destination):
     """Find series ZIPs or stage selected series from an NBIA DICOM download."""
     if not source.is_dir():
         raise ValueError(f'Data directory does not exist: {source}')
+    # Use existing archives whenever their filenames match the required series.
     archives = {sha256(p.name.encode()).hexdigest(): p for p in source.rglob('*.zip')}
     missing = required - archives.keys()
     if not missing:
         return archives
     destination.mkdir(parents=True, exist_ok=True)
+    # For loose DICOMs, read the series UID from a header in each series directory.
     directories = {p.parent for p in source.rglob('*') if p.suffix.lower() == '.dcm' and p.is_file()}
     staged = {}
     for directory in sorted(directories):
@@ -38,10 +41,12 @@ def series_archives(source, required, destination):
         if key in staged:
             raise ValueError(f'Series appears in multiple download folders: {name}')
         staged[key] = (name, slices)
+    # Require every missing series before writing archives.
     if missing - staged.keys():
         raise ValueError(f'Missing {len(missing - staged.keys())} series. Download the ReMIND v1 MR and SEG data.')
     for key, (name, slices) in staged.items():
         path = destination / name
+        # Write to a temporary path and publish the archive after it closes successfully.
         temporary = path.with_suffix('.tmp')
         with ZipFile(temporary, 'w', compression=ZIP_DEFLATED) as archive:
             for member in slices:
@@ -55,6 +60,7 @@ def convert(source, root=ROOT, *, subset=False):
     # Match the TCIA release by hashed series filenames, preserving training row order.
     with (BASE/'roster.csv').open() as f:
         roster = list(csv.DictReader(f))
+    # Select one frozen case from each split for the small image check.
     if subset:
         roster = [next(row for row in roster if row['split'] == split)
                   for split in ('train', 'validation', 'test')]
@@ -74,6 +80,7 @@ def convert(source, root=ROOT, *, subset=False):
         if len(sid)!=10 or not sid.startswith('ReMIND-') or not sid[7:].isdigit():
             raise ValueError('Unexpected subject identifier')
         splits[r['split']].append(sid[7:])
+        # Reuse verified volumes. Convert missing volumes using geometry read from DICOM headers.
         target = data/'hr'/f'{sid}.nii.gz'
         if not target.exists():
             convert_series(path,read_geometry(path,sid,mr.SeriesInstanceUID),target)
@@ -94,6 +101,7 @@ def convert(source, root=ROOT, *, subset=False):
                         if (ds.PatientID==sid and ds.SegmentSequence[0].SegmentLabel==label
                                 and ds.FrameOfReferenceUID==mr.FrameOfReferenceUID
                                 and ds.StudyInstanceUID==mr.StudyInstanceUID):
+                            # Resample the matched SEG onto the MRI grid before verifying its checksum.
                             ref = nib.load(target)
                             roi = on_grid(ds,ref)
                             nib.save(nib.Nifti1Image(roi.astype('u1'),ref.affine),out)

@@ -1,4 +1,4 @@
-"""Paper-facing runner. Use reproduce for the archived results, analyze for new fits."""
+"""Benchmark runner. Use reproduce for the archived results, analyze for new fits."""
 import argparse
 import json
 from pathlib import Path
@@ -6,6 +6,7 @@ from . import ROOT, LABELS, NETWORKS, MODES, SEEDS
 
 
 def main(argv=None):
+    # Define the commands that reproduce archived scores or run the image workflow.
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='stage',required=True)
     sub.add_parser('reproduce',help='Rebuild numerical results from the bundled scores')
@@ -13,6 +14,7 @@ def main(argv=None):
     sub.add_parser('smoke', help='Check the image workflow on a small ReMIND subset').add_argument('source', type=Path)
     sub.add_parser('geometry', help='Regenerate Dice and HD95 from the original matched fits').add_argument('--gpu-id', type=int, default=-1)
     sub.add_parser('prepare').add_argument('source',type=Path)
+    # Share protocol selection across stages and add options specific to training or scoring.
     for stage in ('segment','train','score'):
         part = sub.add_parser(stage)
         part.add_argument('--protocol',choices=MODES)
@@ -37,6 +39,7 @@ def main(argv=None):
         else:
             summarize(ROOT/'analysis',sorted((ROOT/'scores').glob('*.csv')))
         return
+    # Load image dependencies only for stages that process scans.
     if args.stage == 'smoke':
         from .geometry import smoke
         smoke(args.source)
@@ -58,12 +61,14 @@ def main(argv=None):
             parser.error('SMORE requires --protocol thick.')
         if len(set(args.models))!=len(args.models):
             parser.error('Duplicate method.')
+    # Use the configuration produced by preparation for every requested protocol.
     from .run import fit, guidance, score
     cfg = json.loads((ROOT/'config.json').read_text())
     variant = 'revised' if getattr(args,'revised',False) else 'original'
     for mode in ([args.protocol] if args.protocol else MODES):
         if args.stage=='segment':
             guidance(cfg,mode)
+        # Train each requested model independently for each selected seed.
         elif args.stage=='train':
             for name in args.models:
                 for seed in ([args.seed] if args.seed else SEEDS):

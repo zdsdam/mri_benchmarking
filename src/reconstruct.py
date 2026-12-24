@@ -42,6 +42,7 @@ def predict(x: np.ndarray, depth: int, checkpoint: Path, width: int, sid: str = 
     trim = 1 - first_center(depth)
     result = np.empty((*x.shape[:2],depth),dtype='f4')
 
+    # Predict overlapping slabs along Z to control inference memory.
     # Include neighboring voxels so convolutions see context across internal tile edges.
     for i in range(0,len(x),48):
         lo,hi = max(i-16,0),min(i+64,len(x))
